@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AA's Lomi | Decision Support System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#f97316', 
+                        surface: '#f8fafc',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .soft-shadow { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); }
+        .hover-shadow:hover { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04); transition: all 0.3s ease; }
+        #sidebar { transition: transform 0.3s ease-in-out; }
+        
+        .nav-item.active { background-color: #fff7ed; color: #f97316; }
+        .nav-item.inactive { color: #64748b; }
+        .nav-item.inactive:hover { background-color: #f8fafc; color: #0f172a; }
+
+        .animate-fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Custom scrollbar for chat */
+        .chat-scroll::-webkit-scrollbar { width: 6px; }
+        .chat-scroll::-webkit-scrollbar-track { background: transparent; }
+        .chat-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-surface text-slate-800 font-sans antialiased overflow-x-hidden">
+
+    <div class="flex h-screen overflow-hidden">
+        
+        <aside id="sidebar" class="bg-white w-64 border-r border-slate-100 flex flex-col absolute inset-y-0 left-0 transform -translate-x-full md:relative md:translate-x-0 z-20 transition-transform duration-300">
+            <div class="p-6 flex items-center justify-between">
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight">AA's Lomi <span class="text-primary">DSS</span></h1>
+                <button id="closeSidebar" class="md:hidden text-slate-500 hover:text-slate-700">
+                    <i class="ph ph-x text-2xl"></i>
+                </button>
+            </div>
+            <nav class="flex-1 px-4 space-y-2 mt-4">
+                <button id="nav-dashboard" onclick="switchView('dashboard')" class="nav-item active w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors">
+                    <i class="ph ph-squares-four text-xl"></i> Dashboard
+                </button>
+                <button id="nav-sales" onclick="switchView('sales')" class="nav-item inactive w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors">
+                    <i class="ph ph-receipt text-xl"></i> Sales
+                </button>
+                <button id="nav-inventory" onclick="switchView('inventory')" class="nav-item inactive w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors">
+                    <i class="ph ph-package text-xl"></i> Inventory
+                </button>
+                <button id="nav-analytics" onclick="switchView('analytics')" class="nav-item inactive w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors">
+                    <i class="ph ph-chart-line-up text-xl"></i> Analytics
+                </button>
+                <button id="nav-chatbot" onclick="switchView('chatbot')" class="nav-item inactive w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors">
+                    <i class="ph ph-robot text-xl"></i> Ask AI Chatbot
+                </button>
+            </nav>
+        </aside>
+
+        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            
+            <header class="bg-white/80 backdrop-blur-md border-b border-slate-100 h-16 flex items-center justify-between px-6 z-10 sticky top-0">
+                <div class="flex items-center gap-4">
+                    <button id="openSidebar" class="md:hidden text-slate-500 hover:text-slate-700">
+                        <i class="ph ph-list text-2xl"></i>
+                    </button>
+                    <div class="hidden sm:flex items-center bg-slate-100 rounded-lg px-3 py-2 w-64">
+                        <i class="ph ph-magnifying-glass text-slate-400"></i>
+                        <input type="text" placeholder="Search branches, products..." class="bg-transparent border-none outline-none ml-2 text-sm w-full">
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-5">
+                    <button class="relative text-slate-500 hover:text-slate-700 transition-colors">
+                        <i class="ph ph-bell text-2xl"></i>
+                        <span class="absolute top-0 right-0 h-2.5 w-2.5 bg-red-500 rounded-full border-2 border-white"></span>
+                    </button>
+                    <div class="flex items-center gap-3 border-l border-slate-200 pl-5">
+                        <div class="text-right hidden sm:block">
+                            <p class="text-sm font-semibold text-slate-900">Admin User</p>
+                            <p class="text-xs text-slate-500">System Owner</p>
+                        </div>
+                        <div class="h-9 w-9 rounded-full bg-primary flex items-center justify-center text-white font-bold">A</div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="flex-1 overflow-x-hidden overflow-y-auto bg-surface p-6 relative flex flex-col">
+                
+                <div id="view-dashboard" class="block animate-fade-in">
+                    <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-900">Consolidated Overview</h2>
+                            <p class="text-sm text-slate-500 mt-1">Real-time data across all 4 branches.</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <p class="text-sm font-medium text-slate-500">Today's Revenue</p>
+                            <h3 class="text-2xl font-bold text-slate-900 mt-2">₱42,500</h3>
+                        </div>
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <p class="text-sm font-medium text-slate-500">Consumption Flags</p>
+                            <h3 class="text-2xl font-bold text-slate-900 mt-2">3</h3>
+                        </div>
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <p class="text-sm font-medium text-slate-500">Low Stock Alerts</p>
+                            <h3 class="text-2xl font-bold text-slate-900 mt-2">5</h3>
+                        </div>
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <p class="text-sm font-medium text-slate-500">Est. Meat Demand</p>
+                            <h3 class="text-2xl font-bold text-slate-900 mt-2">18.5 kg</h3>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50 lg:col-span-2">
+                            <h3 class="text-lg font-bold text-slate-900 mb-6">Revenue Trends</h3>
+                            <canvas id="salesChart" height="100"></canvas>
+                        </div>
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <h3 class="text-lg font-bold text-slate-900 mb-6">Branch Performance</h3>
+                            <canvas id="branchChart" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="view-sales" class="hidden animate-fade-in">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-slate-900">Sales Management</h2>
+                        <p class="text-sm text-slate-500 mt-1">Filter and analyze transaction history across branches.</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50 flex items-center justify-center h-64 text-slate-500">
+                        <p><i class="ph ph-receipt text-3xl mb-2 block text-center"></i>Sales transactions table and filters go here.</p>
+                    </div>
+                </div>
+
+                <div id="view-inventory" class="hidden animate-fade-in">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-slate-900">Global Inventory Tracking</h2>
+                        <p class="text-sm text-slate-500 mt-1">Monitor raw ingredients, finished goods, and stock movement.</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50 flex items-center justify-center h-64 text-slate-500">
+                        <p><i class="ph ph-package text-3xl mb-2 block text-center"></i>Inventory tracking tables and discrepancy alerts go here.</p>
+                    </div>
+                </div>
+
+                <div id="view-analytics" class="hidden animate-fade-in">
+                    <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-900">Predictive Analytics & Forecasting</h2>
+                            <p class="text-sm text-slate-500 mt-1">Demand forecasts and product movement patterns.</p>
+                        </div>
+                        <select class="bg-white border border-slate-200 text-slate-700 text-sm rounded-lg px-4 py-2.5 outline-none soft-shadow">
+                            <option>All Branches</option>
+                            <option>Main Branch</option>
+                            <option>Branch 2</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <div class="flex items-center justify-between">
+                                <p class="text-sm font-medium text-slate-500">Forecast Accuracy</p>
+                                <i class="ph ph-target text-xl text-green-500"></i>
+                            </div>
+                            <h3 class="text-3xl font-bold text-slate-900 mt-2">94.2%</h3>
+                            <p class="text-xs text-green-600 font-medium mt-2">+1.2% <span class="text-slate-400 font-normal">vs last week</span></p>
+                        </div>
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <div class="flex items-center justify-between">
+                                <p class="text-sm font-medium text-slate-500">Est. Meat Order (Tmrw)</p>
+                                <i class="ph ph-shopping-cart text-xl text-primary"></i>
+                            </div>
+                            <h3 class="text-3xl font-bold text-slate-900 mt-2">24.5 kg</h3>
+                            <p class="text-xs text-slate-500 font-medium mt-2">Based on linear regression model</p>
+                        </div>
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <div class="flex items-center justify-between">
+                                <p class="text-sm font-medium text-slate-500">Slow-Moving Items</p>
+                                <i class="ph ph-hourglass-low text-xl text-orange-500"></i>
+                            </div>
+                            <h3 class="text-3xl font-bold text-slate-900 mt-2">2</h3>
+                            <p class="text-xs text-orange-600 font-medium mt-2">Review menu strategy</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <h3 class="text-lg font-bold text-slate-900 mb-2">Demand Forecast vs Actual (Special Lomi)</h3>
+                            <p class="text-xs text-slate-500 mb-6">Tracking model accuracy over the past 7 days.</p>
+                            <canvas id="forecastChart" height="150"></canvas>
+                        </div>
+                        <div class="bg-white rounded-2xl p-6 soft-shadow border border-slate-50">
+                            <h3 class="text-lg font-bold text-slate-900 mb-2">Product Movement Classification</h3>
+                            <p class="text-xs text-slate-500 mb-6">Fast vs Slow moving items based on sales frequency.</p>
+                            <canvas id="movementChart" height="150"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="view-chatbot" class="hidden animate-fade-in flex-1 flex flex-col -m-6 bg-white">
+                    <div class="px-6 py-4 border-b border-slate-100 flex items-center gap-3 bg-slate-50">
+                        <div class="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                            <i class="ph ph-robot text-2xl"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">System AI Assistant</h2>
+                            <p class="text-xs text-slate-500">Query live data, forecasts, and stock alerts.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto p-6 chat-scroll space-y-6 bg-white">
+                        
+                        <div class="flex gap-4 max-w-3xl">
+                            <div class="h-8 w-8 rounded-full bg-primary/10 flex-shrink-0 flex items-center justify-center text-primary mt-1">
+                                <i class="ph ph-robot text-lg"></i>
+                            </div>
+                            <div class="bg-slate-50 border border-slate-100 rounded-2xl rounded-tl-none px-5 py-3.5 text-sm text-slate-700">
+                                <p>Hello! I'm your Decision Support Assistant. I'm connected to the live database for all 4 branches. What would you like to know?</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4 max-w-3xl ml-auto flex-row-reverse">
+                            <div class="h-8 w-8 rounded-full bg-primary flex-shrink-0 flex items-center justify-center text-white font-bold mt-1 text-xs">A</div>
+                            <div class="bg-primary text-white rounded-2xl rounded-tr-none px-5 py-3.5 text-sm">
+                                <p>What are the low stock alerts across all branches right now?</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4 max-w-3xl">
+                            <div class="h-8 w-8 rounded-full bg-primary/10 flex-shrink-0 flex items-center justify-center text-primary mt-1">
+                                <i class="ph ph-robot text-lg"></i>
+                            </div>
+                            <div class="bg-slate-50 border border-slate-100 rounded-2xl rounded-tl-none px-5 py-3.5 text-sm text-slate-700 space-y-2">
+                                <p>Here are the current low stock alerts as of 8:38 AM:</p>
+                                <ul class="list-disc pl-5 space-y-1 mt-2">
+                                    <li><strong>Fresh Miki Noodles:</strong> Main Branch (2.5 kg remaining) - <span class="text-red-500 font-semibold">Critical</span></li>
+                                    <li><strong>Pork Liver:</strong> Branch 2 (4.0 kg remaining) - <span class="text-orange-500 font-semibold">Warning</span></li>
+                                    <li><strong>Chicharon:</strong> Branch 4 (1.5 kg remaining) - <span class="text-orange-500 font-semibold">Warning</span></li>
+                                </ul>
+                                <p class="mt-2 text-xs text-slate-500"><i class="ph ph-lightning"></i> Based on your demand forecast, I recommend ordering at least 15kg of Miki Noodles for tomorrow.</p>
+                            </div>
+                        </div>
+                        
+                    </div>
+
+                    <div class="p-6 bg-white border-t border-slate-100">
+                        <div class="flex gap-2 overflow-x-auto pb-3 chat-scroll">
+                            <button class="whitespace-nowrap px-4 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-xs text-slate-600 hover:bg-slate-100 hover:text-primary transition-colors">Today's top-selling branch?</button>
+                            <button class="whitespace-nowrap px-4 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-xs text-slate-600 hover:bg-slate-100 hover:text-primary transition-colors">Show consumption estimates for Pork</button>
+                            <button class="whitespace-nowrap px-4 py-1.5 bg-slate-50 border border-slate-200 rounded-full text-xs text-slate-600 hover:bg-slate-100 hover:text-primary transition-colors">Forecast tomorrow's demand</button>
+                        </div>
+                        
+                        <div class="relative flex items-center">
+                            <input type="text" placeholder="Ask about sales, inventory, or forecasts..." class="w-full bg-surface border border-slate-200 rounded-xl pl-4 pr-12 py-3.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all">
+                            <button class="absolute right-2 p-2 bg-primary text-white rounded-lg hover:bg-orange-600 transition-colors">
+                                <i class="ph ph-paper-plane-right text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // Mobile Sidebar Toggle
+        const sidebar = document.getElementById('sidebar');
+        const openSidebarBtn = document.getElementById('openSidebar');
+        const closeSidebarBtn = document.getElementById('closeSidebar');
+
+        openSidebarBtn.addEventListener('click', () => sidebar.classList.remove('-translate-x-full'));
+        closeSidebarBtn.addEventListener('click', () => sidebar.classList.add('-translate-x-full'));
+
+        // View Switching Logic
+        const views = ['dashboard', 'sales', 'inventory', 'analytics', 'chatbot'];
+
+        function switchView(targetView) {
+            views.forEach(view => {
+                const viewElement = document.getElementById(`view-${view}`);
+                const navElement = document.getElementById(`nav-${view}`);
+                
+                if (view === targetView) {
+                    if(viewElement) viewElement.classList.remove('hidden');
+                    if(viewElement && targetView === 'chatbot') viewElement.classList.add('flex'); // Chatbot specific display
+                    if(navElement) {
+                        navElement.classList.remove('inactive');
+                        navElement.classList.add('active');
+                    }
+                } else {
+                    if(viewElement) {
+                        viewElement.classList.add('hidden');
+                        viewElement.classList.remove('flex'); // Remove flex if leaving chatbot
+                    }
+                    if(navElement) {
+                        navElement.classList.remove('active');
+                        navElement.classList.add('inactive');
+                    }
+                }
+            });
+        }
+
+        // Initialize Charts (Wrapped in functions so they render properly)
+        
+        // Dashboard Charts
+        const ctxSales = document.getElementById('salesChart').getContext('2d');
+        new Chart(ctxSales, {
+            type: 'line',
+            data: {
+                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                datasets: [{
+                    label: 'Consolidated Sales',
+                    data: [12000, 15000, 14000, 18000, 25000, 38000, 42500],
+                    borderColor: '#f97316',
+                    backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { borderDash: [4, 4] } }, x: { grid: { display: false } } } }
+        });
+
+        const ctxBranch = document.getElementById('branchChart').getContext('2d');
+        new Chart(ctxBranch, {
+            type: 'doughnut',
+            data: {
+                labels: ['Main', 'Branch 2', 'Branch 3', 'Branch 4'],
+                datasets: [{
+                    data: [45, 25, 20, 10],
+                    backgroundColor: ['#f97316', '#fb923c', '#fdba74', '#ffedd5'],
+                    borderWidth: 0
+                }]
+            },
+            options: { responsive: true, cutout: '75%', plugins: { legend: { position: 'bottom' } } }
+        });
+
+        // Analytics Charts
+        const ctxForecast = document.getElementById('forecastChart').getContext('2d');
+        new Chart(ctxForecast, {
+            type: 'bar',
+            data: {
+                labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'],
+                datasets: [
+                    {
+                        label: 'Actual Sales',
+                        data: [120, 135, 125, 140, 180, 210, 190],
+                        backgroundColor: '#f97316',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'AI Forecast',
+                        data: [115, 140, 120, 145, 175, 200, 195],
+                        backgroundColor: '#cbd5e1',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true } } }
+        });
+
+        const ctxMovement = document.getElementById('movementChart').getContext('2d');
+        new Chart(ctxMovement, {
+            type: 'bar',
+            indexAxis: 'y',
+            data: {
+                labels: ['Special Lomi', 'Chami', 'Pancit Guisado', 'Buko Juice', 'Canned Soda'],
+                datasets: [{
+                    label: 'Units Sold (This Week)',
+                    data: [850, 420, 310, 280, 45],
+                    backgroundColor: ['#22c55e', '#22c55e', '#eab308', '#eab308', '#ef4444'], // Green (Fast), Yellow (Avg), Red (Slow)
+                    borderRadius: 4
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } }
+        });
+    </script>
+</body>
+</html>
